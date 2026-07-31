@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Droplet, Sparkles } from 'lucide-react';
+import { ArrowRight, Droplet } from 'lucide-react';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -11,72 +11,108 @@ const TOTAL_FRAMES = 300;
 export default function HeroSection({ scrollToSection }) {
   const sectionRef = useRef(null);
   const canvasRef = useRef(null);
-  const imagesRef = useRef([]);
+  const imagesRef = useRef({});
   const targetFrameRef = useRef(0);
   const currentFrameRef = useRef(0);
   const activePhaseRef = useRef(0);
+  const isMobileRef = useRef(false);
 
   const [activePhase, setActivePhase] = useState(0);
   const [, setDisplayedFrame] = useState(1);
 
-  // Preload 300 WebP frames into memory & decode
+  // Check if device is mobile or iOS WebKit
   useEffect(() => {
-    let loadedCount = 0;
-    const loadedImages = [];
+    isMobileRef.current = window.innerWidth < 768 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  }, []);
 
-    for (let i = 1; i <= TOTAL_FRAMES; i++) {
+  // Optimized Progressive Image Preloader (Mobile WebKit Safe)
+  useEffect(() => {
+    const isMobile = window.innerWidth < 768 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    const step = isMobile ? 2 : 1; // Load every 2nd frame on mobile (150 frames) to prevent iOS WebKit OOM crash
+    const loadedImages = {};
+
+    let loadedCount = 0;
+
+    for (let i = 1; i <= TOTAL_FRAMES; i += step) {
       const img = new Image();
       const frameNum = String(i).padStart(3, '0');
       img.src = `/herosection/ezgif-frame-${frameNum}.webp`;
 
       img.onload = () => {
         loadedCount++;
-        if (img.decode) {
-          img.decode().catch(() => {});
-        }
+        // Draw first frame immediately when ready
         if (loadedCount === 1) {
           drawCanvasFrame(0, loadedImages);
         }
       };
 
-      loadedImages.push(img);
+      loadedImages[i] = img;
     }
 
     imagesRef.current = loadedImages;
   }, []);
 
-  // High DPI 60 FPS Canvas Draw Function with Mobile Responsiveness
+  // Helper to get closest preloaded frame index for mobile frame-stepping
+  const getPreloadedImage = (frameIndex, images = imagesRef.current) => {
+    const totalKeys = Object.keys(images);
+    if (totalKeys.length === 0) return null;
+
+    const targetNum = Math.min(TOTAL_FRAMES, Math.max(1, Math.round(frameIndex) + 1));
+    if (images[targetNum] && images[targetNum].complete) {
+      return images[targetNum];
+    }
+
+    // Find nearest preloaded frame
+    let closestKey = 1;
+    let minDiff = Infinity;
+
+    for (const keyStr of totalKeys) {
+      const key = Number(keyStr);
+      const diff = Math.abs(key - targetNum);
+      if (diff < minDiff && images[key] && images[key].complete) {
+        minDiff = diff;
+        closestKey = key;
+      }
+    }
+
+    return images[closestKey] || null;
+  };
+
+  // High DPI 60 FPS Canvas Draw Function (iOS WebKit Memory Safe)
   const drawCanvasFrame = (frameIndex, images = imagesRef.current) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
-    const idx = Math.min(TOTAL_FRAMES - 1, Math.max(0, Math.round(frameIndex)));
-    const img = images[idx] || images[0];
+    const img = getPreloadedImage(frameIndex, images);
     if (!img || !img.complete) return;
 
-    const dpr = window.devicePixelRatio || 1;
     const displayWidth = window.innerWidth;
     const displayHeight = window.innerHeight;
+    const isMobile = displayWidth < 768 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
-    if (canvas.width !== displayWidth * dpr || canvas.height !== displayHeight * dpr) {
-      canvas.width = displayWidth * dpr;
-      canvas.height = displayHeight * dpr;
+    // Limit DPR on mobile to 1.0 (max 1.25) to prevent iOS WebKit VRAM overflow
+    const dpr = isMobile ? Math.min(window.devicePixelRatio || 1, 1.25) : Math.min(window.devicePixelRatio || 1, 2);
+
+    const targetWidth = Math.floor(displayWidth * dpr);
+    const targetHeight = Math.floor(displayHeight * dpr);
+
+    if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
     }
 
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, displayWidth, displayHeight);
 
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = isMobile ? 'medium' : 'high';
 
     const imgWidth = img.naturalWidth || img.width;
     const imgHeight = img.naturalHeight || img.height;
 
-    const isMobile = displayWidth < 768;
     let scale;
     let x;
     let y;
@@ -99,18 +135,21 @@ export default function HeroSection({ scrollToSection }) {
     ctx.restore();
   };
 
-  // Continuous 60 FPS Butter Smooth Render Loop
+  // Continuous 60 FPS Render Loop (Throttled when idle for iOS Safari battery/memory saving)
   useEffect(() => {
     let animId;
+    let isRendering = false;
 
     const renderLoop = () => {
       const diff = targetFrameRef.current - currentFrameRef.current;
       if (Math.abs(diff) > 0.005) {
-        currentFrameRef.current += diff * 0.12; // Butter smooth LERP easing
+        currentFrameRef.current += diff * 0.14; // Butter smooth LERP easing
         drawCanvasFrame(currentFrameRef.current);
-      } else {
+        isRendering = true;
+      } else if (isRendering) {
         currentFrameRef.current = targetFrameRef.current;
         drawCanvasFrame(currentFrameRef.current);
+        isRendering = false;
       }
 
       animId = requestAnimationFrame(renderLoop);
@@ -190,8 +229,6 @@ export default function HeroSection({ scrollToSection }) {
       <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-[#060406] via-transparent to-[rgba(6,4,6,0.6)] opacity-85" />
       <div className="pointer-events-none absolute inset-0 z-10 bg-radial from-transparent via-transparent to-[rgba(6,4,6,0.85)]" />
 
-
-
       {/* Overlaid Cinematic Storytelling Content Container */}
       <div className="relative z-20 mx-auto flex h-full max-w-7xl flex-col justify-between px-4 sm:px-6 lg:px-12 pt-20 sm:pt-28 pb-8 sm:pb-12">
         
@@ -205,13 +242,8 @@ export default function HeroSection({ scrollToSection }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -30 }}
                 transition={{ duration: 0.5 }}
-                className="flex flex-col space-y-4 sm:space-y-5"
+                className="flex flex-col space-y-3 sm:space-y-4"
               >
-                <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#5A1015]/40 border border-[#C5A059]/40 rounded-full text-[10px] sm:text-xs font-semibold tracking-[0.25em] text-[#C5A059] uppercase backdrop-blur-md w-fit">
-                  <Sparkles size={12} className="text-[#C5A059] animate-pulse" />
-                  <span>The Sovereign Perfume</span>
-                </div>
-
                 <h1 className="font-serif-luxury text-4xl sm:text-7xl lg:text-8xl xl:text-[92px] font-normal leading-[1.04] tracking-tight text-[#F8F4ED]">
                   A Scent <br />
                   <span className="font-handwriting text-gold-shimmer font-normal text-5xl sm:text-8xl lg:text-[110px] xl:text-[125px] leading-none inline-block my-1 drop-shadow-[0_4px_25px_rgba(197,160,89,0.35)]">
@@ -219,31 +251,9 @@ export default function HeroSection({ scrollToSection }) {
                   </span> <br />
                   Luxury.
                 </h1>
-
-                <p className="text-xs sm:text-lg lg:text-xl font-light leading-relaxed text-[#F3ECE1]/90 max-w-xl">
+                <p className="mt-2 text-xs sm:text-lg lg:text-xl font-light leading-relaxed text-[#F3ECE1]/90 max-w-xl">
                   Born from French mastery & rare 25-year Cambodian Oud. The single signature creation of <strong className="text-[#E6C687] font-semibold text-gold-solid">Kashif Minhaj</strong>.
                 </p>
-
-                {/* Instant CTA Buttons on Initial Screen */}
-                <div className="flex flex-wrap items-center gap-3 sm:gap-4 pt-1">
-                  <button
-                    onClick={() => handleSectionScroll('showcase')}
-                    data-cursor-text="DISCOVER"
-                    className="group relative flex items-center space-x-2.5 sm:space-x-3 rounded-full bg-gradient-to-r from-[#C5A059] via-[#E6C687] to-[#C5A059] px-6 sm:px-8 py-3 sm:py-3.5 text-[10.5px] sm:text-xs font-semibold tracking-[0.22em] text-[#080507] uppercase shadow-[0_0_30px_rgba(197,160,89,0.4)] transition-all hover:scale-105 hover:shadow-[0_0_50px_rgba(197,160,89,0.6)] cursor-pointer"
-                  >
-                    <span>Discover Collection</span>
-                    <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 transition-transform group-hover:translate-x-1" />
-                  </button>
-
-                  <button
-                    onClick={() => handleSectionScroll('notes')}
-                    data-cursor-text="NOTES"
-                    className="flex items-center space-x-2.5 sm:space-x-3 rounded-full border border-[rgba(197,160,89,0.35)] bg-[rgba(20,14,16,0.7)] px-5 sm:px-7 py-3 sm:py-3.5 text-[10.5px] sm:text-xs font-medium tracking-[0.2em] text-[#F3ECE1] uppercase backdrop-blur-md transition-all hover:border-[#C5A059] hover:bg-[#3B0A12]/80 hover:text-[#E6C687] cursor-pointer"
-                  >
-                    <Droplet className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#C5A059]" />
-                    <span>Explore Notes</span>
-                  </button>
-                </div>
               </motion.div>
             )}
 

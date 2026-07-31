@@ -10,6 +10,8 @@ export default function BackgroundParticles() {
     const ctx = canvas.getContext('2d', { alpha: true });
     let animationFrameId;
 
+    const isMobile = window.innerWidth < 768 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
@@ -20,12 +22,12 @@ export default function BackgroundParticles() {
 
     window.addEventListener('resize', handleResize, { passive: true });
 
-    // Floating gold dust & mist particles
-    const particleCount = 35;
+    // Floating gold dust & mist particles (Lightweight count on mobile for Safari battery/RAM safety)
+    const particleCount = isMobile ? 16 : 35;
     const particles = Array.from({ length: particleCount }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      radius: Math.random() * 1.6 + 0.4,
+      radius: Math.random() * 1.5 + 0.4,
       alpha: Math.random() * 0.45 + 0.1,
       speedX: (Math.random() - 0.5) * 0.2,
       speedY: -Math.random() * 0.3 - 0.1,
