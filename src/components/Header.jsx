@@ -78,7 +78,7 @@ export default function Header() {
   return (
     <>
       {/* Top Floating Luxury Pill Header (Official Brand Logo & Expanded Width) */}
-      <header className="fixed top-3 sm:top-5 md:top-6 left-0 right-0 z-50 px-3 sm:px-6 md:px-10 flex justify-center pointer-events-none select-none w-full max-w-full">
+      <header className="fixed top-5 sm:top-7 md:top-8 left-0 right-0 z-50 px-3 sm:px-6 md:px-10 flex justify-center pointer-events-none select-none w-full max-w-full">
         <div
           className={`pointer-events-auto w-[95%] sm:w-full max-w-[1360px] transition-all duration-500 rounded-full flex items-center justify-between px-4 sm:px-8 py-2.5 sm:py-3.5 border ${
             isScrolled

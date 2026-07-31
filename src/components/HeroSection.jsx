@@ -40,7 +40,6 @@ export default function HeroSection({ scrollToSection }) {
 
       img.onload = () => {
         loadedCount++;
-        // Draw first frame immediately when ready
         if (loadedCount === 1) {
           drawCanvasFrame(0, loadedImages);
         }
@@ -62,7 +61,6 @@ export default function HeroSection({ scrollToSection }) {
       return images[targetNum];
     }
 
-    // Find nearest preloaded frame
     let closestKey = 1;
     let minDiff = Infinity;
 
@@ -93,7 +91,6 @@ export default function HeroSection({ scrollToSection }) {
     const displayHeight = window.innerHeight;
     const isMobile = displayWidth < 768 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
-    // Limit DPR on mobile to 1.0 (max 1.25) to prevent iOS WebKit VRAM overflow
     const dpr = isMobile ? Math.min(window.devicePixelRatio || 1, 1.25) : Math.min(window.devicePixelRatio || 1, 2);
 
     const targetWidth = Math.floor(displayWidth * dpr);
@@ -113,45 +110,33 @@ export default function HeroSection({ scrollToSection }) {
     const imgWidth = img.naturalWidth || img.width;
     const imgHeight = img.naturalHeight || img.height;
 
-    let scale;
-    let x;
-    let y;
+    // Always use true cover scaling to fill 100% of viewport
+    const scale = Math.max(displayWidth / imgWidth, displayHeight / imgHeight);
+    let x = (displayWidth - imgWidth * scale) / 2;
+    let y = (displayHeight - imgHeight * scale) / 2;
 
     if (isMobile) {
-      const widthScale = displayWidth / imgWidth;
-      const heightScale = displayHeight / imgHeight;
-
-      scale = Math.max(widthScale * 1.18, heightScale * 0.72);
-      
-      x = (displayWidth - imgWidth * scale) / 2 + (displayWidth < 480 ? 12 : 0);
-      y = (displayHeight - imgHeight * scale) / 2 + (displayWidth < 480 ? 25 : 0);
-    } else {
-      scale = Math.max(displayWidth / imgWidth, displayHeight / imgHeight);
-      x = (displayWidth - imgWidth * scale) / 2;
-      y = (displayHeight - imgHeight * scale) / 2;
+      // On mobile screens, shift horizontal offset so 3D bottle is centered & fully visible
+      x -= (imgWidth * scale * 0.14);
     }
 
     ctx.drawImage(img, x, y, imgWidth * scale, imgHeight * scale);
     ctx.restore();
   };
 
-  // Continuous 60 FPS Render Loop (Throttled when idle for iOS Safari battery/memory saving)
+  // Continuous 60 FPS Butter Smooth Render Loop
   useEffect(() => {
     let animId;
-    let isRendering = false;
 
     const renderLoop = () => {
       const diff = targetFrameRef.current - currentFrameRef.current;
-      if (Math.abs(diff) > 0.005) {
+      if (Math.abs(diff) > 0.001) {
         currentFrameRef.current += diff * 0.14; // Butter smooth LERP easing
-        drawCanvasFrame(currentFrameRef.current);
-        isRendering = true;
-      } else if (isRendering) {
+      } else {
         currentFrameRef.current = targetFrameRef.current;
-        drawCanvasFrame(currentFrameRef.current);
-        isRendering = false;
       }
 
+      drawCanvasFrame(currentFrameRef.current);
       animId = requestAnimationFrame(renderLoop);
     };
 
@@ -217,7 +202,7 @@ export default function HeroSection({ scrollToSection }) {
     <section
       ref={sectionRef}
       id="hero"
-      className="relative h-screen w-full overflow-hidden bg-[#060406] text-[#F3ECE1]"
+      className="relative h-[100dvh] min-h-screen w-full overflow-hidden bg-[#060406] text-[#F3ECE1]"
     >
       {/* 300 WebP Frame Sequence HTML5 Canvas */}
       <canvas
@@ -225,12 +210,12 @@ export default function HeroSection({ scrollToSection }) {
         className="absolute inset-0 h-full w-full object-cover z-0 will-change-transform"
       />
 
-      {/* Dark Luxury Vignette Overlay */}
-      <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-[#060406] via-transparent to-[rgba(6,4,6,0.6)] opacity-85" />
-      <div className="pointer-events-none absolute inset-0 z-10 bg-radial from-transparent via-transparent to-[rgba(6,4,6,0.85)]" />
+      {/* Dark Luxury Seamless Vignette Overlay (No Top Cut Line) */}
+      <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-[#060406]/40 via-transparent to-[#060406]/95" />
+      <div className="pointer-events-none absolute inset-0 z-10 bg-radial from-transparent via-transparent to-[#060406]/85" />
 
       {/* Overlaid Cinematic Storytelling Content Container */}
-      <div className="relative z-20 mx-auto flex h-full max-w-7xl flex-col justify-between px-4 sm:px-6 lg:px-12 pt-20 sm:pt-28 pb-8 sm:pb-12">
+      <div className="relative z-20 mx-auto flex h-full max-w-7xl flex-col justify-between px-4 sm:px-6 lg:px-12 pt-24 sm:pt-32 pb-8 sm:pb-12">
         
         {/* Dynamic Overlaid Narrative Text */}
         <div className="my-auto max-w-2xl">
@@ -244,14 +229,14 @@ export default function HeroSection({ scrollToSection }) {
                 transition={{ duration: 0.5 }}
                 className="flex flex-col space-y-3 sm:space-y-4"
               >
-                <h1 className="font-serif-luxury text-4xl sm:text-7xl lg:text-8xl xl:text-[92px] font-normal leading-[1.04] tracking-tight text-[#F8F4ED]">
+                <h1 className="font-serif-luxury text-[42px] sm:text-7xl lg:text-8xl xl:text-[92px] font-normal leading-[1.04] tracking-tight text-[#F8F4ED]">
                   A Scent <br />
-                  <span className="font-handwriting text-gold-shimmer font-normal text-5xl sm:text-8xl lg:text-[110px] xl:text-[125px] leading-none inline-block my-1 drop-shadow-[0_4px_25px_rgba(197,160,89,0.35)]">
+                  <span className="font-handwriting text-gold-shimmer font-normal text-[56px] sm:text-8xl lg:text-[110px] xl:text-[125px] leading-none inline-block my-1 drop-shadow-[0_4px_25px_rgba(197,160,89,0.35)]">
                     Beyond
                   </span> <br />
                   Luxury.
                 </h1>
-                <p className="mt-2 text-xs sm:text-lg lg:text-xl font-light leading-relaxed text-[#F3ECE1]/90 max-w-xl">
+                <p className="mt-2 text-[13px] sm:text-lg lg:text-xl font-light leading-relaxed text-[#F3ECE1]/90 max-w-xl">
                   Born from French mastery & rare 25-year Cambodian Oud. The single signature creation of <strong className="text-[#E6C687] font-semibold text-gold-solid">Kashif Minhaj</strong>.
                 </p>
               </motion.div>
@@ -266,17 +251,17 @@ export default function HeroSection({ scrollToSection }) {
                 transition={{ duration: 0.5 }}
                 className="flex flex-col space-y-3 sm:space-y-4"
               >
-                <span className="text-[11px] sm:text-sm tracking-[0.4em] text-[#C5A059] uppercase font-bold flex items-center gap-2">
+                <span className="text-xs sm:text-sm tracking-[0.35em] text-[#C5A059] uppercase font-bold flex items-center gap-2">
                   <span className="w-6 sm:w-8 h-[1px] bg-[#C5A059]" />
                   Artisanal Formulation
                 </span>
-                <h2 className="font-serif-luxury text-3.5xl sm:text-6xl lg:text-7xl xl:text-[85px] font-normal text-[#F8F4ED] leading-[1.06]">
+                <h2 className="font-serif-luxury text-[40px] sm:text-6xl lg:text-7xl xl:text-[85px] font-normal text-[#F8F4ED] leading-[1.06]">
                   32% Pure Extrait <br />
-                  <span className="font-handwriting text-gold-shimmer font-normal text-4.5xl sm:text-7xl lg:text-[100px] xl:text-[115px] leading-none inline-block my-1 drop-shadow-[0_4px_25px_rgba(197,160,89,0.35)]">
+                  <span className="font-handwriting text-gold-shimmer font-normal text-[52px] sm:text-7xl lg:text-[100px] xl:text-[115px] leading-none inline-block my-1 drop-shadow-[0_4px_25px_rgba(197,160,89,0.35)]">
                     & Damask Rose
                   </span>
                 </h2>
-                <p className="mt-2 text-xs sm:text-lg lg:text-xl font-light leading-relaxed text-[#F3ECE1]/90 max-w-xl">
+                <p className="mt-2 text-[13px] sm:text-lg lg:text-xl font-light leading-relaxed text-[#F3ECE1]/90 max-w-xl">
                   Hand-distilled Taif rose petals, Kashmiri saffron, and royal crimson amber wrapped in heavy deep burgundy French crystal glass.
                 </p>
               </motion.div>
@@ -291,33 +276,33 @@ export default function HeroSection({ scrollToSection }) {
                 transition={{ duration: 0.5 }}
                 className="flex flex-col space-y-4 sm:space-y-6"
               >
-                <span className="text-[11px] sm:text-sm tracking-[0.4em] text-[#C5A059] uppercase font-bold flex items-center gap-2">
+                <span className="text-xs sm:text-sm tracking-[0.35em] text-[#C5A059] uppercase font-bold flex items-center gap-2">
                   <span className="w-6 sm:w-8 h-[1px] bg-[#C5A059]" />
                   The Sovereign Fragrance
                 </span>
-                <h2 className="font-serif-luxury text-3.5xl sm:text-6xl lg:text-7xl xl:text-[85px] font-normal text-[#F8F4ED] leading-[1.06]">
+                <h2 className="font-serif-luxury text-[42px] sm:text-6xl lg:text-7xl xl:text-[85px] font-normal text-[#F8F4ED] leading-[1.06]">
                   The Flagship <br />
-                  <span className="font-handwriting text-gold-shimmer font-normal text-4.5xl sm:text-7xl lg:text-[100px] xl:text-[115px] leading-none inline-block my-1 drop-shadow-[0_4px_25px_rgba(197,160,89,0.35)]">
+                  <span className="font-handwriting text-gold-shimmer font-normal text-[52px] sm:text-7xl lg:text-[100px] xl:text-[115px] leading-none inline-block my-1 drop-shadow-[0_4px_25px_rgba(197,160,89,0.35)]">
                     Collector's Edition
                   </span>
                 </h2>
 
-                <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3.5 sm:gap-4 pt-1 sm:pt-2">
                   <button
                     onClick={() => handleSectionScroll('showcase')}
                     data-cursor-text="DISCOVER"
-                    className="group relative flex items-center space-x-2.5 sm:space-x-3 rounded-full bg-gradient-to-r from-[#C5A059] via-[#E6C687] to-[#C5A059] px-6 sm:px-8 py-3 sm:py-4 text-[10.5px] sm:text-xs font-semibold tracking-[0.22em] text-[#080507] uppercase shadow-[0_0_30px_rgba(197,160,89,0.4)] transition-all hover:scale-105 hover:shadow-[0_0_50px_rgba(197,160,89,0.6)] cursor-pointer"
+                    className="group relative flex items-center space-x-3 rounded-full bg-gradient-to-r from-[#C5A059] via-[#E6C687] to-[#C5A059] px-7 sm:px-8 py-3.5 sm:py-4 text-[11.5px] sm:text-xs font-bold tracking-[0.24em] text-[#080507] uppercase shadow-[0_0_30px_rgba(197,160,89,0.4)] transition-all hover:scale-105 hover:shadow-[0_0_50px_rgba(197,160,89,0.6)] cursor-pointer"
                   >
                     <span>Discover Collection</span>
-                    <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 transition-transform group-hover:translate-x-1" />
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </button>
 
                   <button
                     onClick={() => handleSectionScroll('notes')}
                     data-cursor-text="NOTES"
-                    className="flex items-center space-x-2.5 sm:space-x-3 rounded-full border border-[rgba(197,160,89,0.35)] bg-[rgba(20,14,16,0.7)] px-5 sm:px-7 py-3 sm:py-4 text-[10.5px] sm:text-xs font-medium tracking-[0.2em] text-[#F3ECE1] uppercase backdrop-blur-md transition-all hover:border-[#C5A059] hover:bg-[#3B0A12]/80 hover:text-[#E6C687] cursor-pointer"
+                    className="flex items-center space-x-3 rounded-full border border-[rgba(197,160,89,0.4)] bg-[rgba(20,14,16,0.75)] px-6 sm:px-7 py-3.5 sm:py-4 text-[11.5px] sm:text-xs font-semibold tracking-[0.22em] text-[#F3ECE1] uppercase backdrop-blur-md transition-all hover:border-[#C5A059] hover:bg-[#3B0A12]/80 hover:text-[#E6C687] cursor-pointer"
                   >
-                    <Droplet className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#C5A059]" />
+                    <Droplet className="h-4 w-4 text-[#C5A059]" />
                     <span>Explore Notes</span>
                   </button>
                 </div>
