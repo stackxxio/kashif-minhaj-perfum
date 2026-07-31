@@ -6,7 +6,7 @@ export default function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeLink, setActiveLink] = useState('HOME');
-  const { cartCount, setIsCartOpen } = useStore();
+  const { cartCount, setIsCartOpen, isCartOpen } = useStore();
 
   const desktopNavLinks = [
     { name: 'HOME', href: '#hero' },
@@ -200,50 +200,52 @@ export default function Header() {
         </div>
       )}
 
-      {/* Floating Bottom Pill Navigation Bar for Mobile View */}
-      <div className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-[60] flex justify-center pointer-events-none select-none w-[90%] max-w-[360px]">
-        <nav className="pointer-events-auto bg-[#0A0707]/95 backdrop-blur-2xl border border-[#C5A059]/45 shadow-[0_12px_40px_rgba(0,0,0,0.95),0_0_20px_rgba(197,160,89,0.2)] rounded-full px-3 py-2 flex items-center justify-between w-full">
-          {mobileDockItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeLink === item.name;
-            return (
-              <a
-                key={item.name}
-                href={item.href}
-                onClick={(e) => handleNavClick(e, item.href, item.name)}
-                className={`flex-1 flex flex-col items-center justify-center py-0.5 rounded-full transition-all ${
-                  isActive
-                    ? 'text-[#E6C687] font-bold'
-                    : 'text-gray-400 hover:text-[#F3ECE1]'
-                }`}
-              >
-                <Icon size={17} strokeWidth={isActive ? 2.2 : 1.6} className={isActive ? 'drop-shadow-[0_0_8px_rgba(197,160,89,0.6)]' : ''} />
-                <span className="text-[8px] tracking-wider uppercase mt-1 leading-none font-semibold">
-                  {item.name}
-                </span>
-              </a>
-            );
-          })}
+      {/* Floating Bottom Pill Navigation Bar for Mobile View (Hides when Cart Drawer is Open) */}
+      {!isCartOpen && (
+        <div className="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-[60] flex justify-center pointer-events-none select-none w-[90%] max-w-[360px]">
+          <nav className="pointer-events-auto bg-[#0A0707]/95 backdrop-blur-2xl border border-[#C5A059]/45 shadow-[0_12px_40px_rgba(0,0,0,0.95),0_0_20px_rgba(197,160,89,0.2)] rounded-full px-3 py-2 flex items-center justify-between w-full">
+            {mobileDockItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeLink === item.name;
+              return (
+                <a
+                  key={item.name}
+                  href={item.href}
+                  onClick={(e) => handleNavClick(e, item.href, item.name)}
+                  className={`flex-1 flex flex-col items-center justify-center py-0.5 rounded-full transition-all ${
+                    isActive
+                      ? 'text-[#E6C687] font-bold'
+                      : 'text-gray-400 hover:text-[#F3ECE1]'
+                  }`}
+                >
+                  <Icon size={17} strokeWidth={isActive ? 2.2 : 1.6} className={isActive ? 'drop-shadow-[0_0_8px_rgba(197,160,89,0.6)]' : ''} />
+                  <span className="text-[8px] tracking-wider uppercase mt-1 leading-none font-semibold">
+                    {item.name}
+                  </span>
+                </a>
+              );
+            })}
 
-          {/* Cart Button in Bottom Dock */}
-          <button
-            onClick={() => setIsCartOpen(true)}
-            className="flex-1 flex flex-col items-center justify-center py-0.5 text-gray-400 hover:text-[#E6C687] transition-all cursor-pointer relative"
-          >
-            <div className="relative">
-              <ShoppingBag size={17} strokeWidth={1.6} />
-              {cartCount > 0 && (
-                <span className="absolute -top-1 -right-2 w-3.5 h-3.5 bg-[#C5A059] text-[#080507] text-[8px] font-extrabold rounded-full flex items-center justify-center shadow-[0_0_6px_#C5A059]">
-                  {cartCount}
-                </span>
-              )}
-            </div>
-            <span className="text-[8px] tracking-wider uppercase mt-1 leading-none font-semibold">
-              CART
-            </span>
-          </button>
-        </nav>
-      </div>
+            {/* Cart Button in Bottom Dock */}
+            <button
+              onClick={() => setIsCartOpen(true)}
+              className="flex-1 flex flex-col items-center justify-center py-0.5 text-gray-400 hover:text-[#E6C687] transition-all cursor-pointer relative"
+            >
+              <div className="relative">
+                <ShoppingBag size={17} strokeWidth={1.6} />
+                {cartCount > 0 && (
+                  <span className="absolute -top-1 -right-2 w-3.5 h-3.5 bg-[#C5A059] text-[#080507] text-[8px] font-extrabold rounded-full flex items-center justify-center shadow-[0_0_6px_#C5A059]">
+                    {cartCount}
+                  </span>
+                )}
+              </div>
+              <span className="text-[8px] tracking-wider uppercase mt-1 leading-none font-semibold">
+                CART
+              </span>
+            </button>
+          </nav>
+        </div>
+      )}
     </>
   );
 }
